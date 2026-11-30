@@ -1,0 +1,19 @@
+# Environments and caches
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+
+# Data: large, regenerate with src/load_jobs.py (needs your own Kaggle token)
+data/
+
+# Secrets (never commit tokens)
+.env
+*.token
+kaggle.json
+access_token
+
+# Exported slide PDFs and local logs
+*.pdf
+nohup.out
