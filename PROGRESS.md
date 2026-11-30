@@ -15,6 +15,9 @@
 
 - **Human evaluation tooling** (`src/make_judging_pages.py`, `src/check_ratings.py`, `src/score_judgments.py`, [TESTING.md](TESTING.md)): ~40 held-out resumes (about 7 tech), each model's top-10 jobs pooled and shuffled blind, two judges per resume, scored with P@k, MRR, nDCG and judge agreement. Ratings not collected yet.
 
+- **Speed benchmark** (`src/benchmark_speed.py`, Apple M5 Pro, MPS): ~650 postings/s embedded (all 100K+ in under 3 min), resume encode ~5 ms, exact search over all postings ~1.5 ms, end-to-end ~7 ms, index ~170 MB.
+- **Bootstrap intervals** (`src/eval_resume_to_job.py`): our first model beats base on resume-to-job category match by about +11 (P@1) to +14 (P@10) points, 95% intervals all above zero. Caveat: this automatic test favors a model trained on the same categories; human ratings are the fairer check.
+
 ## Decisions
 - Build the general pipeline first (all roles, Joseph's 24 categories), report tech as a separate slice, then iterate toward a tech-focused model.
 
