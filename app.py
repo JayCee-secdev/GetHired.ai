@@ -73,8 +73,9 @@ with st.sidebar:
     tech_only = st.checkbox("Tech roles only", value=True)
     k = st.slider("Number of jobs", 5, 20, 10)
     use_rerank = st.checkbox("Re-rank by fit score (stage 2)", value=True)
-    st.markdown("**Fit score** (0 to 1) comes from a cross-encoder that reads your resume and the "
-                "posting together. **Similarity** is the fast stage 1 cosine similarity.")
+    st.markdown("**Fit score** (0 to 100%): how well the job fits you, from a model that reads your "
+                "resume and the posting together. **Similarity** (0 to 100%): how close the overall "
+                "topic of the two texts is; it is used to find candidates fast.")
 
 tab_paste, tab_pdf = st.tabs(["Paste resume", "Upload PDF"])
 resume = ""
@@ -124,13 +125,13 @@ if st.button("Find jobs", type="primary"):
             r = jobs.iloc[i]
             need = skills_in(str(r["description"]))
             with st.container(border=True):
-                c1, c2, c3 = st.columns([5, 1, 1])
+                c1, c2, c3 = st.columns([3, 1, 1])
                 c1.subheader(f"{rank}. {r['title']}")
                 c1.caption(f"{fmt(r['company_name'], 'Company not listed')} · {fmt(r['location'])} · "
                            f"{fmt(r['formatted_experience_level'], 'Level not listed')}")
                 if fit_i is not None:
-                    c2.metric("Fit score", f"{fit_i:.2f}")
-                c3.metric("Similarity", f"{scores[i]:.2f}")
+                    c2.metric("Fit score", f"{round(fit_i * 100)}%")
+                c3.metric("Similarity", f"{round(max(scores[i], 0) * 100)}%")
                 m1, m2 = st.columns(2)
                 m1.markdown("**Skills you match:** " + (", ".join(sorted(have & need)) or "none found"))
                 m2.markdown("**Skills to add:** " + (", ".join(sorted(need - have)) or "none found"))
