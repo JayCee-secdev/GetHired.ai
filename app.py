@@ -1,7 +1,7 @@
-"""GetHired.ai web prototype (stage 1: embedding retrieval).
+"""GetHired.ai web prototype: stage 1 embedding retrieval + stage 2 cross-encoder re-ranking.
 
-Paste a resume or upload a PDF, get ranked job postings with similarity, matched skills
-and skills to add. Run from the project folder:
+Paste a resume or upload a PDF, get ranked job postings with a fit score, similarity, matched
+skills and skills to add. Run from the project folder:
 
     .venv/bin/streamlit run app.py
 
@@ -20,7 +20,7 @@ from sentence_transformers import SentenceTransformer
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
-from recommend import skills_in  # noqa: E402
+from recommend import load_cross_encoder, rerank, skills_in  # noqa: E402
 
 MODELS = {
     "Base MiniLM": ("sentence-transformers/all-MiniLM-L6-v2", "base"),
@@ -35,6 +35,11 @@ def load_model(model_id: str):
     m = SentenceTransformer(model_id)
     m.max_seq_length = 256
     return m
+
+
+@st.cache_resource(show_spinner="Loading fit-score model...")
+def load_reranker():
+    return load_cross_encoder()
 
 
 @st.cache_data(show_spinner="Loading job postings...")
@@ -59,15 +64,17 @@ def fmt(v, default="Not listed"):
 
 
 st.title("GetHired.ai")
-st.caption("Find the jobs that fit your resume. Prototype: stage 1 retrieval over 100,000+ postings.")
+st.caption("Find the jobs that fit your resume. Stage 1 searches 100,000+ postings; "
+           "stage 2 reads your resume with each top job and re-ranks them by fit.")
 
 with st.sidebar:
     st.header("Settings")
     model_name = st.selectbox("Model", list(MODELS))
     tech_only = st.checkbox("Tech roles only", value=True)
     k = st.slider("Number of jobs", 5, 20, 10)
-    st.markdown("**Similarity** is cosine similarity between your resume and the posting. "
-                "It ranks jobs but is not yet a fit score.")
+    use_rerank = st.checkbox("Re-rank by fit score (stage 2)", value=True)
+    st.markdown("**Fit score** (0 to 1) comes from a cross-encoder that reads your resume and the "
+                "posting together. **Similarity** is the fast stage 1 cosine similarity.")
 
 tab_paste, tab_pdf = st.tabs(["Paste resume", "Upload PDF"])
 resume = ""
@@ -98,18 +105,32 @@ if st.button("Find jobs", type="primary"):
             scores = np.where(is_tech, scores, -1.0)
         top = np.argsort(-scores)[:k]
         ms = (time.perf_counter() - t0) * 1000
+        fit, ce_ms = None, 0.0
+        if use_rerank:
+            ce, ce_name = load_reranker()
+            t1 = time.perf_counter()
+            top, fit = rerank(ce, resume, jobs, top)
+            ce_ms = (time.perf_counter() - t1) * 1000
 
-        st.success(f"Top {k} of {int(is_tech.sum() if tech_only else len(jobs)):,} jobs in {ms:.0f} ms")
+        n_pool = int(is_tech.sum() if tech_only else len(jobs))
+        if use_rerank:
+            st.success(f"Top {k} of {n_pool:,} jobs: search {ms:.0f} ms + fit re-ranking {ce_ms:.0f} ms "
+                       f"({ce_name} cross-encoder)")
+        else:
+            st.success(f"Top {k} of {n_pool:,} jobs in {ms:.0f} ms")
         have = skills_in(resume)
         for rank, i in enumerate(top, 1):
+            fit_i = None if fit is None else fit[rank - 1]
             r = jobs.iloc[i]
             need = skills_in(str(r["description"]))
             with st.container(border=True):
-                c1, c2 = st.columns([5, 1])
+                c1, c2, c3 = st.columns([5, 1, 1])
                 c1.subheader(f"{rank}. {r['title']}")
                 c1.caption(f"{fmt(r['company_name'], 'Company not listed')} · {fmt(r['location'])} · "
                            f"{fmt(r['formatted_experience_level'], 'Level not listed')}")
-                c2.metric("Similarity", f"{scores[i]:.2f}")
+                if fit_i is not None:
+                    c2.metric("Fit score", f"{fit_i:.2f}")
+                c3.metric("Similarity", f"{scores[i]:.2f}")
                 m1, m2 = st.columns(2)
                 m1.markdown("**Skills you match:** " + (", ".join(sorted(have & need)) or "none found"))
                 m2.markdown("**Skills to add:** " + (", ".join(sorted(need - have)) or "none found"))

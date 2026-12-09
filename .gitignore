@@ -17,3 +17,4 @@ access_token
 # Exported slide PDFs and local logs
 *.pdf
 nohup.out
+models/
