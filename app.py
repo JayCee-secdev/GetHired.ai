@@ -77,15 +77,21 @@ with st.sidebar:
                 "resume and the posting together. **Similarity** (0 to 100%): how close the overall "
                 "topic of the two texts is; it is used to find candidates fast.")
 
+# ?demo=1 fills in a sample resume and runs once (for screenshots and live demos)
+DEMO_RESUME = ("Software engineer with 4 years of Python, FastAPI and Django. Built REST microservices on "
+               "AWS with Docker and Kubernetes, PostgreSQL and Redis. Set up CI/CD pipelines with GitHub "
+               "Actions. B.S. Computer Science.")
+demo = st.query_params.get("demo") == "1"
+
 tab_paste, tab_pdf = st.tabs(["Paste resume", "Upload PDF"])
 resume = ""
 with tab_paste:
-    pasted = st.text_area("Resume text", height=260,
+    pasted = st.text_area("Resume text", value=DEMO_RESUME if demo else "", height=260,
                           placeholder="Paste your resume here...")
 with tab_pdf:
     pdf = st.file_uploader("Resume PDF", type=["pdf"])
 
-if st.button("Find jobs", type="primary"):
+if st.button("Find jobs", type="primary") or demo:
     resume = pasted.strip()
     if not resume and pdf is not None:
         resume = pdf_to_text(pdf)

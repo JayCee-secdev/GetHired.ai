@@ -7,7 +7,7 @@ PR-AUC (one-vs-rest), and mean +- std over stratified 5 folds (random_state=42),
 No model is trained here: the job postings are only the reference set. Labels are noisy (title rules).
 
     .venv/bin/python src/eval_classification.py
-Writes data/eval/classification_<tag>.csv and data/eval/confusion_<tag>.png.
+Writes data/eval/classification_<tag>.csv, confusion_<tag>.png and scores_<tag>.npz.
 """
 import re
 from pathlib import Path
@@ -95,6 +95,9 @@ for name, (mid, tag) in MODELS.items():
     p, r, f1, s = precision_recall_fscore_support(y, pred, labels=classes, zero_division=0)
     pd.DataFrame({"Class": classes, "Precision": p, "Recall": r, "F1": f1, "Support": s}).to_csv(
         ROOT / "data" / "eval" / f"classification_{tag}{SUFFIX}.csv", index=False)
+    # per-resume class scores, for ROC curves and figures (src/make_figures.py)
+    np.savez(ROOT / "data" / "eval" / f"scores_{tag}{SUFFIX}.npz", y=y, pred=pred, prob=prob,
+             classes=np.array(classes))
     cm = confusion_matrix(y, pred, labels=classes)
     fig, ax = plt.subplots(figsize=(10, 9))
     ax.imshow(cm, cmap="Blues")
